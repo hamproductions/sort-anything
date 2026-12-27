@@ -23,20 +23,21 @@ export const AboutDialog = ({ onClose }: { onClose: () => void }) => {
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="about-title">About Sort Anything</h2>
-        <p>Rank any list by picking your favorite of each pair. Free, no account, open source.</p>
+        <p>Rank any list by picking your favorite of each pair. Free, no sign-up, open source.</p>
 
-        <h3>Your data stays on this device</h3>
+        <h3>Your data stays in your browser</h3>
         <ul>
           <li>
-            Lists, rankings in progress and settings are saved in this browser only. There is no
-            server, account, tracking or analytics.
+            Lists, rankings in progress and settings are saved in your browser. There is no tracking
+            and there are no analytics. Nothing is sent to a server, except when the owner of this
+            site syncs their own devices.
           </li>
           <li>
             Share links and QR codes carry the whole list inside the link itself, after the{' '}
             <code>#</code>, which browsers never send to the website. Only people you give it to can
             see it.
           </li>
-          <li>Clearing this site’s data in your browser deletes everything.</li>
+          <li>Clearing this site’s data in your browser deletes everything saved there.</li>
         </ul>
 
         <h3>What other sites see</h3>

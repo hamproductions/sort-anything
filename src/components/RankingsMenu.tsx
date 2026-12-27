@@ -60,7 +60,7 @@ export const RankingsMenu = ({ route }: { route: string }) => {
       {open && (
         <div className="menu-panel" role="menu">
           {sessions.length === 0 ? (
-            <p className="muted menu-empty">Rankings you start are saved here on this device.</p>
+            <p className="muted menu-empty">Rankings you start are saved here.</p>
           ) : (
             <ul>
               {sessions.map((session) => {

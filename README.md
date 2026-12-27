@@ -2,7 +2,7 @@
 
 Rank any list by picking between two items at a time. Paste a list, answer the matchups, share the result as a link.
 
-No backend: every shared result or list lives entirely in the URL, and sorts in progress are saved in the browser's localStorage.
+No backend: every shared result or list lives entirely in the URL, and sorts in progress are saved in the browser's localStorage. The site's owner can also sync their own devices with a private account.
 
 **Use it:** https://hamproductions.github.io/sort-anything/ (the in-app guide is under "How to use").
 

@@ -281,7 +281,7 @@ export const SorterPage = ({ id }: { id: string }) => {
             , <kbd>Q</kbd> <kbd>E</kbd> play
           </>
         )}
-        . Progress saves on this device.
+        . Progress saves by itself.
       </p>
     </div>
   );

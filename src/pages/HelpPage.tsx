@@ -6,8 +6,8 @@ export const HelpPage = () => {
     <article className="help">
       <h1>How to use Sort Anything</h1>
       <p className="help-lede">
-        Paste a list, pick your favorite of each pair, and get a full ranking. Everything stays in
-        your browser, and sharing works through links.
+        Paste a list, pick your favorite of each pair, and get a full ranking. Your lists are saved
+        in your browser, and sharing works through links.
       </p>
 
       <nav className="help-toc" aria-label="On this page">
@@ -127,8 +127,7 @@ export const HelpPage = () => {
             <strong>Remove</strong> drops an item you don’t know. Undo brings it back.
           </li>
           <li>
-            Progress saves on this device. Leave any time and continue from{' '}
-            <strong>My rankings</strong>.
+            Progress saves by itself. Leave any time and continue from <strong>My rankings</strong>.
           </li>
         </ul>
       </section>
