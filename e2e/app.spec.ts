@@ -276,7 +276,7 @@ test('about explains local storage and links to GitHub', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'About' }).click();
   const dialog = page.getByRole('dialog', { name: 'About Sort Anything' });
-  await expect(dialog).toContainText('saved in this browser only');
+  await expect(dialog).toContainText('saved in your browser');
   await expect(dialog.getByRole('link', { name: 'Source code on GitHub' })).toHaveAttribute(
     'href',
     'https://github.com/hamproductions/sort-anything'
