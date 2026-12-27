@@ -1,7 +1,9 @@
 import type { Session } from './types';
 
 const INDEX_KEY = 'sa:sessions';
-const sessionKey = (id: string) => `sa:session:${id}`;
+const SESSION_PREFIX = 'sa:session:';
+export const sessionKey = (id: string) => `${SESSION_PREFIX}${id}`;
+export const isSessionKey = (key: string) => key.startsWith(SESSION_PREFIX);
 const MAX_SESSIONS = 40;
 const MAX_HISTORY = 150;
 
@@ -33,6 +35,19 @@ export const listSessions = () =>
     .map(loadSession)
     .filter((s): s is Session => !!s)
     .sort((a, b) => b.updatedAt - a.updatedAt);
+
+/** Writes the list of rankings from what is there, the latest first. */
+export const listSessionsIn = (keys: string[]) => {
+  const sessions = keys
+    .filter(isSessionKey)
+    .map((key) => readJson<Session>(key))
+    .filter((session): session is Session => !!session)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  writeJson(
+    INDEX_KEY,
+    sessions.map(({ id }) => id)
+  );
+};
 
 export const deleteSession = (id: string) => {
   writeJson(sessionKey(id), undefined);

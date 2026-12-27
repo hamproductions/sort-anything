@@ -3,6 +3,7 @@ import { getProgress } from '~/lib/engine';
 import { formatRelative } from '~/lib/format';
 import { deleteSession, listSessions } from '~/lib/storage';
 import type { Session } from '~/lib/types';
+import { AccountLine } from '~/personal/AccountLine';
 
 const sessionName = (session: Session) =>
   session.title ||
@@ -104,6 +105,7 @@ export const RankingsMenu = ({ route }: { route: string }) => {
               })}
             </ul>
           )}
+          <AccountLine />
         </div>
       )}
     </div>

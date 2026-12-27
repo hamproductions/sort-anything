@@ -1374,6 +1374,12 @@ textarea {
   font-size: 0.9rem;
 }
 
+.menu-account {
+  width: 100%;
+  justify-content: center;
+  margin-top: 6px;
+}
+
 .menu-actions {
   left: 0;
   right: auto;
