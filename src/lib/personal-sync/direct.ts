@@ -19,6 +19,8 @@ type DirectApp = {
   onApplied?: (collection: string, ids: string[]) => void
   /** Offers to load the page again when another device's data waits for the next start. For apps that hold their data in memory. */
   offersNewer?: boolean
+  /** true while somebody uses the app without touching the screen, for example turns a smart cube. The page is then not loaded again by itself. */
+  isInUse?: () => boolean
   server?: string
 }
 
@@ -27,7 +29,7 @@ type DirectApp = {
  * The owner's start page opens the app with `?sync`. The first time the app gets its own token for this browser and comes back, without a question.
  * A connection that did not come through is tried again by itself, at once and at later openings, and never leads to a sign-in page.
  */
-export function createDirect({ app, publicUrl, collections, onApplied, offersNewer = false, server = SERVER }: DirectApp) {
+export function createDirect({ app, publicUrl, collections, onApplied, isInUse, offersNewer = false, server = SERVER }: DirectApp) {
   const flag = `personal-sync:${app}`
   const store = indexedDbStore(flag)
   let token: string | undefined
@@ -83,7 +85,8 @@ export function createDirect({ app, publicUrl, collections, onApplied, offersNew
     })
     if (!response.ok) return back
     token = ((await response.json()) as { token: string }).token
-    await store.write([{ table: 'meta', key: 'token', value: token }])
+    // What was changed while this browser was signed out was never reported, so everything is compared once.
+    await store.write([{ table: 'meta', key: 'token', value: token }, { table: 'meta', key: 'compare', value: true }])
     mark('on')
     return back
   }
@@ -117,7 +120,7 @@ export function createDirect({ app, publicUrl, collections, onApplied, offersNew
         return false
       }
       sync.subscribe(() => { if (sync.getStatus().phase === 'signed-out') mark() })
-      await openAtOnce(sync, start)
+      await openAtOnce(sync, start, isInUse)
       let offered = 0
       if (offersNewer) sync.subscribe(() => {
         const { phase, staged } = sync.getStatus()

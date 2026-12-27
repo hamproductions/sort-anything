@@ -4,8 +4,8 @@ const INDEX_KEY = 'sa:sessions';
 const SESSION_PREFIX = 'sa:session:';
 export const sessionKey = (id: string) => `${SESSION_PREFIX}${id}`;
 export const isSessionKey = (key: string) => key.startsWith(SESSION_PREFIX);
-const MAX_SESSIONS = 40;
 const MAX_HISTORY = 150;
+const KEPT_WHEN_FULL = 10;
 
 export const readJson = <T>(key: string): T | undefined => {
   try {
@@ -57,13 +57,27 @@ export const deleteSession = (id: string) => {
   );
 };
 
+const shortened = (session: Session, steps: number) => ({
+  ...session,
+  history: session.history.slice(-steps)
+});
+
+/** Rankings are never dropped to make room: what one device drops disappears on every device. Old undo steps go instead. */
+const freeSpace = (except: string) =>
+  listSessions()
+    .filter(({ id, history }) => id !== except && history.length > KEPT_WHEN_FULL)
+    .forEach((session) => writeJson(sessionKey(session.id), shortened(session, KEPT_WHEN_FULL)));
+
 export const saveSession = (session: Session) => {
-  const trimmed = { ...session, history: session.history.slice(-MAX_HISTORY) };
-  const ids = [session.id, ...listSessionIds().filter((x) => x !== session.id)];
-  ids.slice(MAX_SESSIONS).forEach((id) => writeJson(sessionKey(id), undefined));
-  writeJson(INDEX_KEY, ids.slice(0, MAX_SESSIONS));
-  if (writeJson(sessionKey(session.id), trimmed)) return true;
-  return writeJson(sessionKey(session.id), { ...trimmed, history: trimmed.history.slice(-10) });
+  const ids = listSessionIds();
+  if (ids[0] !== session.id)
+    writeJson(INDEX_KEY, [session.id, ...ids.filter((x) => x !== session.id)]);
+  if (writeJson(sessionKey(session.id), shortened(session, MAX_HISTORY))) return true;
+  freeSpace(session.id);
+  return (
+    writeJson(sessionKey(session.id), shortened(session, MAX_HISTORY)) ||
+    writeJson(sessionKey(session.id), shortened(session, KEPT_WHEN_FULL))
+  );
 };
 
 export const createId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
