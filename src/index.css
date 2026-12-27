@@ -2650,3 +2650,20 @@ textarea {
     opacity: 0.85;
   }
 }
+
+@media (max-width: 640px) {
+  .topbar {
+    position: relative;
+  }
+
+  .topbar .menu {
+    position: static;
+  }
+
+  .topbar .menu-panel {
+    left: 16px;
+    right: 16px;
+    top: calc(100% - 6px);
+    width: auto;
+  }
+}
