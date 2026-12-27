@@ -41,21 +41,44 @@ const rankings = entryCollection({
   includes: isSessionKey
 });
 
+const keyOnScreen = () => {
+  const [, page, id] = window.location.hash.split('/');
+  return page === 's' || page === 'done' ? sessionKey(id) : undefined;
+};
+const lockOf = (key: string) => `sort-anything:on-screen:${key}`;
+
 let isRunning = false;
-export const appIsRunning = () => {
-  isRunning = true;
+let leave = () => {};
+
+/** Tells the other windows of this browser which ranking is open here, until this window shows another page. */
+const announce = () => {
+  leave();
+  const key = keyOnScreen();
+  if (!key || !navigator.locks) return;
+  const left = new Promise<void>((done) => {
+    leave = done;
+  });
+  void navigator.locks.request(lockOf(key), { mode: 'shared' }, () => left);
 };
 
-/** The page of a ranking holds it in memory and would write its old state over a newer one. */
-const isOnScreen = (key: string) => {
-  const [, page, id] = window.location.hash.split('/');
-  return isRunning && (page === 's' || page === 'done') && sessionKey(id) === key;
+export const appIsRunning = () => {
+  isRunning = true;
+  announce();
+  window.addEventListener('hashchange', announce);
+};
+
+/** A window that shows a ranking holds it in memory and would write its old state over a newer one. */
+const isOnScreen = async (key: string) => {
+  if (isRunning && keyOnScreen() === key) return true;
+  const { held = [] } = (await navigator.locks?.query()) ?? {};
+  return held.some(({ name }) => name === lockOf(key));
 };
 
 export const collections: Record<string, Collection> = {
   rankings: {
     ...rankings,
-    replace: async (key, decide) => (isOnScreen(key) ? 'not yet' : rankings.replace(key, decide)),
+    replace: async (key, decide) =>
+      (await isOnScreen(key)) ? 'not yet' : rankings.replace(key, decide),
     rule: () => (path) => (path.length === 1 && path[0] === 'value' ? joinRankings : undefined),
     title: (_key, content) => (content as { value?: Session }).value?.title
   },
