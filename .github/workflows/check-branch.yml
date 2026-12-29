@@ -1,0 +1,82 @@
+name: Check a branch
+
+on:
+  push:
+    branches: [fix/lost-lists]
+
+permissions:
+  contents: read
+
+env:
+  DO_NOT_TRACK: '1'
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: types and unit tests
+            run: bun run type-check; T=$?; bun run test && exit $T
+          - name: browser tests
+            run: bunx playwright install --with-deps chromium && bun run test:e2e
+          - name: new tests on the live code
+            run: |
+              git checkout -q origin/main -- src
+              git checkout -q HEAD -- $(git ls-files 'src/*.test.ts' 'src/lib/*.test.ts')
+              bunx vite build > /dev/null
+              bunx vitest run || true
+              bunx playwright install --with-deps chromium && bunx playwright test e2e/keeps.spec.ts --retries=0 || true
+          - name: formatting patch
+            run: |
+              mkdir -p out
+              bunx prettier --write $(git diff --name-only --diff-filter=AM origin/main...HEAD -- 'src/*.ts' 'src/*.tsx' 'e2e/*.ts')
+              git diff > out/format.patch
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: ${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled() && matrix.name == 'formatting patch'"
+        with:
+          name: formatting patch
+          path: out
+          retention-days: 2
+
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [live, new]
+    name: look ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: matrix.version == 'live'
+        run: git checkout -q origin/main -- src
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx vite build && bunx playwright install --with-deps chromium
+      - run: |
+          (bunx vite preview --port 4173 --strictPort > /tmp/preview.txt 2>&1 &)
+          for i in $(seq 1 20); do curl -fs http://localhost:4173/ > /dev/null && break; sleep 0.5; done
+          node .github/check/look.mjs http://localhost:4173/ /tmp/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: look-${{ matrix.version }}
+          path: /tmp/out
+          retention-days: 2
