@@ -10,6 +10,8 @@ export type Session = {
   engine: Engine;
   history: { engine: Engine; comparisons: number; pick?: Pick }[];
   comparisons: number;
+  /** Time spent on all picks. The history keeps only the last ones. */
+  decidingMs?: number;
   createdAt: number;
   updatedAt: number;
   finishedAt?: number;

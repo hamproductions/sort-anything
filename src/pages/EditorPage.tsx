@@ -5,19 +5,22 @@ import { parseInput } from '~/lib/parse';
 import { decodeShared } from '~/lib/share';
 import { calculateMaxComparisons } from '~/lib/merge-sort';
 import { startSession } from '~/lib/session';
-import { saveSession, writeJson } from '~/lib/storage';
+import { NO_SPACE, addSession, writeJson } from '~/lib/storage';
 import { fetchMediaInfo, youtubePlaylistId } from '~/lib/media';
 import { importYouTubePlaylist } from '~/lib/youtube-playlist';
 import { restoreMedia } from '~/lib/memory';
 import {
   DRAFT_KEY,
   EMPTY_DRAFT,
+  KEPT_KEY,
   draftFromItems,
   draftFromText,
   draftItemsFrom,
   draftRanking,
   draftToText,
+  keepDraft,
   loadDraft,
+  loadKept,
   mergeItems,
   newKey
 } from '~/lib/draft';
@@ -49,6 +52,7 @@ const looksLikeList = (text: string) =>
 export const EditorPage = ({ listLink }: { listLink?: { route: string; data: string } }) => {
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(loadDraft);
+  const [kept, setKept] = useState<Draft[]>(loadKept);
   const [pasteText, setPasteText] = useState('');
   const [mode, setMode] = useState<'insert' | 'fresh'>('insert');
   const [shuffle, setShuffle] = usePersistentState('sa:shuffle', true);
@@ -60,6 +64,8 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
   const resolved = useRef(new Set<string>());
   useDocumentTitle(draft.title);
   const loadedLink = useRef<string>(undefined);
+  const latest = useRef(draft);
+  latest.current = draft;
 
   useEffect(() => {
     writeJson(DRAFT_KEY, draft);
@@ -70,6 +76,7 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
     loadedLink.current = listLink.data;
     const list = decodeShared(listLink.route, listLink.data);
     if (list) {
+      setKept(keepDraft(latest.current));
       setDraft(
         draftFromItems(
           list.title,
@@ -132,7 +139,7 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
     parsed.playlists.forEach(importPlaylist);
     if (parsed.spotifyCollections.length > 0) setSpotifyHint(true);
     const { items: incoming, restored } = restoreMedia(draftItemsFrom(parsed));
-    const { items, added, merged } = mergeItems(draft.items, incoming);
+    const { items, added, merged } = mergeItems(latest.current.items, incoming);
     setDraft((d) => ({ ...d, title: d.title || parsed.title || '', items }));
     setPasteText('');
     if (added || merged) {
@@ -170,10 +177,25 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
   };
 
   const remove = (index: number) => {
-    const before = draft.items;
-    const removed = before[index];
-    setItems(before.filter((_, i) => i !== index));
-    toast(`Removed ${removed.label}`, { label: 'Undo', run: () => setItems(before) });
+    const removed = draft.items[index];
+    setItems(draft.items.filter((_, i) => i !== index));
+    toast(`Removed ${removed.label}`, {
+      label: 'Undo',
+      run: () => setDraft((d) => ({ ...d, items: d.items.toSpliced(index, 0, removed) }))
+    });
+  };
+
+  const forgetKept = () => {
+    const rest = kept.slice(1);
+    writeJson(KEPT_KEY, rest.length > 0 ? rest : undefined);
+    setKept(rest);
+  };
+
+  const bringBackKept = () => {
+    const [own, ...rest] = kept;
+    writeJson(KEPT_KEY, rest.length > 0 ? rest : undefined);
+    setKept(keepDraft(draft));
+    setDraft(own);
   };
 
   const clearAll = () => {
@@ -204,7 +226,7 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
       mode: effectiveMode,
       shuffle
     });
-    saveSession(session);
+    if (!addSession(session)) return toast(NO_SPACE);
     navigate(session.finishedAt ? `/done/${session.id}` : `/s/${session.id}`);
   };
 
@@ -285,6 +307,23 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
           />
         </label>
       </div>
+
+      {kept.length > 0 && (
+        <div className="note note-kept" role="status">
+          <span>
+            Your earlier list{kept[0].title && <strong> {kept[0].title}</strong>} (
+            {kept[0].items.length} {kept[0].items.length === 1 ? 'item' : 'items'}) was set aside.
+          </span>
+          <span className="row">
+            <button className="small" onClick={bringBackKept}>
+              Bring it back
+            </button>
+            <button className="small ghost" onClick={forgetKept}>
+              Delete it
+            </button>
+          </span>
+        </div>
+      )}
 
       {spotifyHint && (
         <div className="note" role="status">

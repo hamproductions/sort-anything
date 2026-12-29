@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { draftFromItems, draftFromText, draftRanking, draftToText, mergeItems } from './draft';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  draftFromItems,
+  draftFromText,
+  draftRanking,
+  draftToText,
+  keepDraft,
+  loadKept,
+  mergeItems
+} from './draft';
+import { startSession } from './session';
+import { saveSession } from './storage';
 
 describe('draft', () => {
   it('puts a pasted ranking first and new items after it', () => {
@@ -52,5 +62,32 @@ describe('draft', () => {
     expect(again.items.map(({ label, image, rank }) => ({ label, image, rank }))).toEqual(
       draft.items.map(({ label, image, rank }) => ({ label, image, rank }))
     );
+  });
+});
+
+describe('lists set aside', () => {
+  beforeEach(() => {
+    const entries = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => entries.get(key) ?? null,
+      removeItem: (key: string) => entries.delete(key),
+      setItem: (key: string, text: string) => entries.set(key, text)
+    });
+  });
+  const titles = () => loadKept().map(({ title }) => title);
+
+  it('keeps every different list, the latest first', () => {
+    keepDraft(draftFromText('Mine', 'a\nb'));
+    keepDraft(draftFromText('Friend', 'x\ny'));
+    keepDraft(draftFromText('Mine again', 'b\na'));
+    keepDraft(draftFromText('Empty', ''));
+    expect(titles()).toEqual(['Friend', 'Mine']);
+  });
+
+  it('keeps no list that a ranking still has', () => {
+    const items = [{ label: 'a' }, { label: 'b' }];
+    saveSession(startSession({ title: 'Started', items, mode: 'fresh', shuffle: false }));
+    keepDraft(draftFromText('Started', 'a\nb'));
+    expect(titles()).toEqual([]);
   });
 });

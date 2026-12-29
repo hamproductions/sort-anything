@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getProgress } from '~/lib/engine';
 import { formatRelative } from '~/lib/format';
+import { navigate } from '~/lib/hooks';
 import { deleteSession, listSessions } from '~/lib/storage';
 import type { Session } from '~/lib/types';
 import { AccountLine } from '~/personal/AccountLine';
@@ -88,6 +89,7 @@ export const RankingsMenu = ({ route }: { route: string }) => {
                       title="Delete"
                       onClick={() => {
                         deleteSession(session.id);
+                        if (route.endsWith(`/${session.id}`)) navigate('/');
                         setSessions(listSessions());
                       }}
                     >

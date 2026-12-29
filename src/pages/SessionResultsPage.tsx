@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react';
 import { navigate } from '~/lib/hooks';
 import { formatDuration } from '~/lib/format';
-import { applyUndo, restartSession, sessionPicks, sessionResult } from '~/lib/session';
-import { loadSession, saveSession, writeJson } from '~/lib/storage';
-import type { Session } from '~/lib/types';
+import {
+  applyUndo,
+  decidingTime,
+  restartSession,
+  sessionPicks,
+  sessionResult
+} from '~/lib/session';
+import { useStoredSession } from '~/lib/session-store';
+import { NO_SPACE, addSession, saveSession, writeJson } from '~/lib/storage';
 import { ResultsView } from '~/components/ResultsView';
 import { NotFound } from '~/components/NotFound';
-import { DRAFT_KEY, draftFromItems } from '~/lib/draft';
+import { DRAFT_KEY, draftFromItems, keepDraft } from '~/lib/draft';
+import { useToast } from '~/components/Toast';
 
 export const SessionResultsPage = ({ id }: { id: string }) => {
-  const [session, setSession] = useState<Session | undefined>(() => loadSession(id));
-
-  useEffect(() => {
-    if (session) saveSession(session);
-  }, [session]);
+  const toast = useToast();
+  const [session, setSession] = useStoredSession(id);
 
   if (!session) return <NotFound what="ranking" />;
 
@@ -24,11 +27,12 @@ export const SessionResultsPage = ({ id }: { id: string }) => {
 
   const sortAgain = () => {
     const next = restartSession(session);
-    saveSession(next);
+    if (!addSession(next)) return toast(NO_SPACE);
     navigate(`/s/${next.id}`);
   };
 
   const addItems = () => {
+    keepDraft();
     writeJson(DRAFT_KEY, draftFromItems(session.title, session.items, groups));
     navigate('/');
   };
@@ -43,7 +47,7 @@ export const SessionResultsPage = ({ id }: { id: string }) => {
     <ResultsView
       stats={{
         picks: session.comparisons,
-        durationMs: picks.length > 0 ? picks.reduce((sum, pick) => sum + pick.ms, 0) : duration,
+        durationMs: decidingTime(session) || duration,
         removed,
         log: picks
       }}

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { moveInRanking, rankGroups, toCsv, toEditorText, toPasteList, toPlainText } from './format';
+import {
+  formatDuration,
+  moveInRanking,
+  rankGroups,
+  toCsv,
+  toEditorText,
+  toPasteList,
+  toPlainText
+} from './format';
 import { parseInput } from './parse';
 import type { Item } from './types';
 
@@ -117,5 +125,17 @@ describe('moveInRanking', () => {
 
   it('leaves the ranking alone when nothing moves', () => {
     expect(moveInRanking(groups, 'd', 3)).toBe(groups);
+  });
+});
+
+describe('formatDuration', () => {
+  it('never shows sixty seconds', () => {
+    expect([59_400, 59_600, 60_000, 119_700, 802_000].map(formatDuration)).toEqual([
+      '59s',
+      '1m 0s',
+      '1m 0s',
+      '2m 0s',
+      '13m 22s'
+    ]);
   });
 });

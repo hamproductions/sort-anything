@@ -4,6 +4,7 @@ import {
   applyChoice,
   applyDrop,
   applyUndo,
+  decidingTime,
   restartSession,
   sessionPicks,
   sessionResult,
@@ -65,5 +66,21 @@ describe('session', () => {
     expect(again.items.find((item) => item.label === 'C')?.media).toBe(
       'https://youtu.be/dQw4w9WgXcQ'
     );
+  });
+
+  it('counts the time of all picks, also of those the history dropped', () => {
+    let session = startSession({
+      title: 'Long',
+      items: Array.from({ length: 80 }, (_, i) => ({ label: `Item ${i}` })),
+      mode: 'fresh',
+      shuffle: false
+    });
+    while (getPair(session.engine)) {
+      session = applyChoice(session, 'left', 2000);
+      session = { ...session, history: session.history.slice(-150) };
+    }
+    expect(session.comparisons).toBeGreaterThan(150);
+    expect(decidingTime(session)).toBe(session.comparisons * 2000);
+    expect(decidingTime(applyUndo(session))).toBe((session.comparisons - 1) * 2000);
   });
 });

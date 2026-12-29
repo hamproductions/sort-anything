@@ -143,8 +143,9 @@ const parseCells = (cells: string[]): Line | undefined => {
 };
 
 const APP_FOOTER = /^(?:-#\s*)?(?:sorted|made|ranked) with \[?sort anything\b/i;
+/** "Ham — today at 12:34". A bare 5:55 is the length of a song and "Beatles - Yesterday" is a song, so neither counts. */
 const CHAT_HEADER =
-  /^.{1,60}\s[—–-]\s(?:today|yesterday|\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}|\d{1,2}:\d{2}|今日|昨日)\b.*$/i;
+  /^.{1,60}\s[—–-]\s(?:(?:today|yesterday|今日|昨日|\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4})[\s,]*(?:at\s+)?\d{1,2}:\d{2}(?:\s*[ap]m)?|\d{1,2}:\d{2}\s*[ap]m)$/i;
 const PLACEHOLDER_TITLE = /^(?:untitled ranking|my ranking)$/i;
 
 const BOLD_RANK = /^\*\*(\d{1,4}[.)]?)\*\*\s*/;
@@ -256,13 +257,14 @@ export const parseInput = (text: string): ParseResult => {
   const firstLabel = lines.findIndex((l) => 'label' in l);
 
   const textRanks = new Map<number, number>();
+  let hasItems = false;
   lines.forEach((line, i) => {
     if ('heading' in line) {
       title ??= line.heading;
       return;
     }
     const label = line.label.replace(/[:：]$/, '');
-    if (title && keyOf(label) === keyOf(title)) return;
+    if (!hasItems && line.rank === undefined && title && keyOf(label) === keyOf(title)) return;
     if (
       isRankedList &&
       line.rank === undefined &&
@@ -278,6 +280,7 @@ export const parseInput = (text: string): ParseResult => {
     if (line.bareUrl && isRankedList) return;
     const source = !isRankedList && line.plain ? line.plain : line;
     const id = add({ label: source.label, image: source.image, media: source.media });
+    hasItems = true;
     if (isRankedList && line.rank !== undefined && !textRanks.has(id)) textRanks.set(id, line.rank);
   });
 

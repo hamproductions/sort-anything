@@ -2,13 +2,15 @@ import { useMemo } from 'react';
 import { navigate } from '~/lib/hooks';
 import { decodeShared } from '~/lib/share';
 import { startSession } from '~/lib/session';
-import { saveSession, writeJson } from '~/lib/storage';
+import { NO_SPACE, addSession, writeJson } from '~/lib/storage';
 import type { Item } from '~/lib/types';
 import { ResultsView } from '~/components/ResultsView';
 import { NotFound } from '~/components/NotFound';
-import { DRAFT_KEY, draftFromItems } from '~/lib/draft';
+import { DRAFT_KEY, draftFromItems, keepDraft } from '~/lib/draft';
+import { useToast } from '~/components/Toast';
 
 export const SharedResultsPage = ({ route, data }: { route: string; data: string }) => {
+  const toast = useToast();
   const list = useMemo(() => decodeShared(route, data), [route, data]);
 
   if (!list) return <NotFound what="shared ranking" />;
@@ -23,11 +25,12 @@ export const SharedResultsPage = ({ route, data }: { route: string; data: string
       mode: 'fresh',
       shuffle: true
     });
-    saveSession(session);
+    if (!addSession(session)) return toast(NO_SPACE);
     navigate(`/s/${session.id}`);
   };
 
   const openInEditor = () => {
+    keepDraft();
     writeJson(DRAFT_KEY, draftFromItems(list.title, items, groups));
     navigate('/');
   };

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { loadSession, listSessionIds, saveSession } from './storage';
+import { addSession, loadSession, listSessionIds, saveSession } from './storage';
 import type { Session } from './types';
 
 const session = (id: string, steps = 0): Session => ({
@@ -41,4 +41,12 @@ it('gives up old undo steps, not rankings, when the browser is full', () => {
   expect(saveSession(session('new', 150))).toBe(true);
   expect(listSessionIds()).toHaveLength(5);
   for (const id of listSessionIds()) expect(loadSession(id)?.id).toBe(id);
+});
+
+it('leaves nothing behind of a ranking that does not fit', () => {
+  const huge = { ...session('huge'), title: 'x'.repeat(70_000) };
+  expect(addSession(huge)).toBe(false);
+  expect(listSessionIds()).toEqual([]);
+  expect(addSession(session('small'))).toBe(true);
+  expect(listSessionIds()).toEqual(['small']);
 });

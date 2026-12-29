@@ -3,8 +3,9 @@ import { navigate, useDocumentTitle, useHotkeys } from '~/lib/hooks';
 import { estimateRemaining, getPair, getProgress } from '~/lib/engine';
 import type { Choice } from '~/lib/merge-sort';
 import { applyChoice, applyDrop, applyUndo } from '~/lib/session';
-import { loadSession, saveSession } from '~/lib/storage';
-import type { Item, Session } from '~/lib/types';
+import { useStoredSession } from '~/lib/session-store';
+import { NO_SPACE, loadSession, saveSession } from '~/lib/storage';
+import type { Item } from '~/lib/types';
 import { useToast } from '~/components/Toast';
 import { NotFound } from '~/components/NotFound';
 import {
@@ -86,19 +87,25 @@ const Side = ({
   );
 };
 
+/** Nobody can read a new pair in this time: a second tap this soon was still meant for the last one. */
+const TOO_FAST_MS = 150;
+
 export const SorterPage = ({ id }: { id: string }) => {
   const toast = useToast();
-  const [session, setSession] = useState<Session | undefined>(() => loadSession(id));
   const [exiting, setExiting] = useState<Choice>();
   const pending = useRef<{ choice: Choice; ms: number; timer: number }>(undefined);
+  const dropPending = useCallback(() => {
+    window.clearTimeout(pending.current?.timer);
+    pending.current = undefined;
+    setExiting(undefined);
+  }, []);
+  const [session, setSession, isSaved] = useStoredSession(id, dropPending);
   const { toggle, stop } = usePlayer();
   useDocumentTitle(session ? `Sorting ${session.title}`.trim() : undefined);
 
   useEffect(() => {
-    if (!session) return;
-    saveSession(session);
-    if (session.finishedAt) navigate(`/done/${session.id}`);
-  }, [session]);
+    if (session?.finishedAt && loadSession(session.id)?.finishedAt) navigate(`/done/${session.id}`);
+  }, [session, isSaved]);
 
   const byId = useMemo(
     () => new Map(session?.items.map((item) => [item.id, item])),
@@ -141,7 +148,7 @@ export const SorterPage = ({ id }: { id: string }) => {
       if (!current) return;
       window.clearTimeout(current.timer);
       const latest = sessionRef.current;
-      if (latest && getPair(latest.engine))
+      if (latest && getPair(latest.engine) && loadSession(latest.id))
         saveSession(applyChoice(latest, current.choice, current.ms));
     },
     []
@@ -161,6 +168,11 @@ export const SorterPage = ({ id }: { id: string }) => {
     [commit]
   );
 
+  const tap = (choice: Choice) => {
+    if (pending.current || performance.now() - shownAt.current < TOO_FAST_MS) return;
+    pick(choice);
+  };
+
   const undo = useCallback(() => {
     commit();
     setSession((s) => {
@@ -170,6 +182,7 @@ export const SorterPage = ({ id }: { id: string }) => {
   }, [commit]);
 
   const drop = (ids: string[]) => {
+    commit();
     const labels = ids.map((x) => byId.get(x)?.label).join(', ');
     setSession((s) => (s ? applyDrop(s, ids) : s));
     toast(`Removed ${labels}. Undo brings it back.`);
@@ -207,7 +220,15 @@ export const SorterPage = ({ id }: { id: string }) => {
   useHotkeys(onKey, !!session);
 
   if (!session) return <NotFound what="sorting session" />;
-  if (!pair) return null;
+  if (!pair)
+    return isSaved ? null : (
+      <div className="note" role="alert">
+        <span>{NO_SPACE}</span>
+        <button className="small" onClick={() => setSession((s) => s && { ...s })}>
+          Try again
+        </button>
+      </div>
+    );
 
   const left = pair.left.map((x) => byId.get(x)).filter((item): item is Item => !!item);
   const right = pair.right.map((x) => byId.get(x)).filter((item): item is Item => !!item);
@@ -246,7 +267,7 @@ export const SorterPage = ({ id }: { id: string }) => {
           outcome={
             exiting === 'tie' ? 'tie' : exiting ? (exiting === 'left' ? 'won' : 'lost') : undefined
           }
-          onPick={() => pick('left')}
+          onPick={() => tap('left')}
           onDrop={() => drop(pair.left)}
         />
         <div className="versus" aria-hidden="true">
@@ -258,7 +279,7 @@ export const SorterPage = ({ id }: { id: string }) => {
           outcome={
             exiting === 'tie' ? 'tie' : exiting ? (exiting === 'right' ? 'won' : 'lost') : undefined
           }
-          onPick={() => pick('right')}
+          onPick={() => tap('right')}
           onDrop={() => drop(pair.right)}
         />
       </div>
@@ -267,7 +288,7 @@ export const SorterPage = ({ id }: { id: string }) => {
         <button className="ghost" onClick={undo} disabled={session.history.length === 0}>
           Undo <kbd>↑</kbd>
         </button>
-        <button className={`tie${exiting === 'tie' ? ' flash' : ''}`} onClick={() => pick('tie')}>
+        <button className={`tie${exiting === 'tie' ? ' flash' : ''}`} onClick={() => tap('tie')}>
           Tie, or can’t decide <kbd>↓</kbd>
         </button>
         <button className="ghost" onClick={() => navigate('/')}>
@@ -281,7 +302,7 @@ export const SorterPage = ({ id }: { id: string }) => {
             , <kbd>Q</kbd> <kbd>E</kbd> play
           </>
         )}
-        . Progress saves by itself.
+        . {isSaved ? 'Progress saves by itself.' : NO_SPACE}
       </p>
     </div>
   );

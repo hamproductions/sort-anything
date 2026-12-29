@@ -1525,6 +1525,14 @@ textarea {
   justify-content: space-between;
 }
 
+.note-kept {
+  flex-wrap: wrap;
+}
+
+.note-kept button {
+  white-space: nowrap;
+}
+
 .importing {
   font-weight: 600;
   color: var(--p1);

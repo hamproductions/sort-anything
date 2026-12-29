@@ -1,7 +1,7 @@
 import { toEditorText } from './format';
 import { parseInput } from './parse';
 import type { ParseResult, ParsedItem } from './parse';
-import { readJson } from './storage';
+import { listSessions, readJson, writeJson } from './storage';
 import type { Item } from './types';
 
 export type DraftItem = ParsedItem & { key: string; rank?: number };
@@ -9,6 +9,8 @@ export type DraftItem = ParsedItem & { key: string; rank?: number };
 export type Draft = { v: 2; title: string; items: DraftItem[] };
 
 export const DRAFT_KEY = 'sa:draft';
+export const KEPT_KEY = 'sa:drafts-kept';
+const MAX_KEPT = 5;
 
 export const EMPTY_DRAFT: Draft = { v: 2, title: '', items: [] };
 
@@ -113,4 +115,23 @@ export const draftToText = (items: DraftItem[]) => {
   const rankedIds = new Set(ranking.flat());
   const extra = toEditorText(asItems.filter((item) => !rankedIds.has(item.id)));
   return [toEditorText(asItems, ranking), extra].filter(Boolean).join('\n');
+};
+
+const labelsOf = (items: { label: string }[]) =>
+  items
+    .map(({ label }) => keyOf(label))
+    .sort()
+    .join('\n');
+
+export const loadKept = () => readJson<Draft[]>(KEPT_KEY) ?? [];
+
+/** Sets a list aside before another one takes its place in the editor, unless a ranking or an earlier copy still has it. */
+export const keepDraft = (draft = loadDraft()) => {
+  const kept = loadKept();
+  const labels = labelsOf(draft.items);
+  const isElsewhere = [...listSessions(), ...kept].some(({ items }) => labelsOf(items) === labels);
+  if (draft.items.length === 0 || isElsewhere) return kept;
+  const next = [draft, ...kept].slice(0, MAX_KEPT);
+  writeJson(KEPT_KEY, next);
+  return next;
 };

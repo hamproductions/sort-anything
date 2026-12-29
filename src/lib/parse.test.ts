@@ -210,4 +210,36 @@ describe('parseInput', () => {
     expect(result.items.map((item) => item.label)).toEqual(['A', 'B', 'C']);
     expect(result.ranking).toEqual([[0], [1], [2]]);
   });
+
+  it('keeps songs that end in their length, a date or a day', () => {
+    const songs = ['Bohemian Rhapsody - 5:55', 'Somebody to Love – 4:56', 'Budokan - 2026/12/31'];
+    expect(labels(songs.join('\n'))).toEqual(songs);
+    expect(labels('The Beatles - Yesterday\nHelp!')).toEqual(['The Beatles - Yesterday', 'Help!']);
+    expect(labels("1. Bohemian Rhapsody - 5:55\n2. Don't Stop Me Now - 3:29")).toEqual([
+      'Bohemian Rhapsody - 5:55',
+      "Don't Stop Me Now - 3:29"
+    ]);
+  });
+
+  it('still leaves out who wrote a chat message and when', () => {
+    const headers = [
+      'hamza — Today at 3:04 PM',
+      'friend — Yesterday at 23:20',
+      'ハム — 今日 12:34',
+      'Ham — 12/27/2026 12:34 PM',
+      'Ham — 2026/12/27, 9:05',
+      'Ham — 3:04 PM'
+    ];
+    expect(labels(headers.map((header, i) => `${header}\nSong ${i}`).join('\n'))).toHaveLength(6);
+  });
+
+  it('keeps the title track of an album', () => {
+    expect(labels('# Abbey Road\nCome Together\nSomething\nAbbey Road')).toEqual([
+      'Come Together',
+      'Something',
+      'Abbey Road'
+    ]);
+    expect(labels('Let It Be\n1. Two of Us\n2. Let It Be')).toEqual(['Two of Us', 'Let It Be']);
+    expect(labels('## Snacks\nSnacks\nChips\nPocky')).toEqual(['Chips', 'Pocky']);
+  });
 });

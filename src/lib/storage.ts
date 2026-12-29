@@ -80,4 +80,13 @@ export const saveSession = (session: Session) => {
   );
 };
 
+/** Stores a new ranking, or leaves nothing of it behind when there is no space. */
+export const addSession = (session: Session) => {
+  const isSaved = saveSession(session);
+  if (!isSaved) deleteSession(session.id);
+  return isSaved;
+};
+
+export const NO_SPACE = 'No space left in this browser. Delete an old ranking, then try again.';
+
 export const createId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

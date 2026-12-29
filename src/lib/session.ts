@@ -62,6 +62,12 @@ const finish = (session: Session): Session => ({
   finishedAt: isDone(session.engine) ? (session.finishedAt ?? Date.now()) : undefined
 });
 
+export const sessionPicks = (session: Session) =>
+  session.history.flatMap((entry) => (entry.pick ? [entry.pick] : []));
+
+export const decidingTime = (session: Session) =>
+  session.decidingMs ?? sessionPicks(session).reduce((sum, { ms }) => sum + ms, 0);
+
 export const applyChoice = (session: Session, choice: Choice, ms?: number) => {
   const pair = getPair(session.engine);
   const pick: Pick | undefined =
@@ -73,12 +79,10 @@ export const applyChoice = (session: Session, choice: Choice, ms?: number) => {
       { engine: session.engine, comparisons: session.comparisons, pick }
     ],
     engine: choose(session.engine, choice),
-    comparisons: session.comparisons + 1
+    comparisons: session.comparisons + 1,
+    decidingMs: decidingTime(session) + (pick?.ms ?? 0)
   });
 };
-
-export const sessionPicks = (session: Session) =>
-  session.history.flatMap((entry) => (entry.pick ? [entry.pick] : []));
 
 export const applyDrop = (session: Session, ids: string[]) =>
   finish({
@@ -95,6 +99,7 @@ export const applyUndo = (session: Session) => {
     history: session.history.slice(0, -1),
     engine: previous.engine,
     comparisons: previous.comparisons,
+    decidingMs: decidingTime(session) - (previous.pick?.ms ?? 0),
     finishedAt: undefined,
     override: undefined
   });
