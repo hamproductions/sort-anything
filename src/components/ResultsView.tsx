@@ -238,7 +238,7 @@ export const ResultsView = ({
                     role="menuitem"
                     onClick={() =>
                       download(
-                        new Blob([toCsv(ranked)], { type: 'text/csv' }),
+                        new Blob(['\uFEFF', toCsv(ranked)], { type: 'text/csv' }),
                         `${slug(title)}.csv`
                       )
                     }

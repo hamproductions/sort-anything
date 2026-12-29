@@ -116,7 +116,7 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
     if (!listId) return;
     setImporting((list) => [...list, url]);
     importYouTubePlaylist(listId)
-      .then(({ title, videos }) => {
+      .then(({ title, videos, missing }) => {
         const incoming = videos.map((video) => ({
           key: newKey(),
           label: video.title!,
@@ -127,7 +127,15 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
           title: d.title || title || '',
           items: mergeItems(d.items, incoming).items
         }));
-        toast(`Added ${videos.length} videos${title ? ` from ${title}` : ''}`);
+        toast(
+          [
+            `Added ${videos.length} videos${title ? ` from ${title}` : ''}`,
+            missing &&
+              `${missing} left out: private, deleted or no answer. Paste the link again to retry`
+          ]
+            .filter(Boolean)
+            .join('. ')
+        );
       })
       .catch((error: Error) => toast(error.message))
       .finally(() => setImporting((list) => list.filter((x) => x !== url)));

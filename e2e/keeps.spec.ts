@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
@@ -110,4 +111,43 @@ test('without space the list stays in the editor and says why', async ({ page })
   await page.getByRole('button', { name: 'Start sorting' }).click();
   await expect(page.locator('.toast')).toContainText('No space left in this browser');
   expect(await labels(page)).toEqual(['a', 'b', 'c']);
+});
+
+test('a playlist says how many of its videos are missing', async ({ page }) => {
+  await page.route('https://www.youtube.com/iframe_api', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.YT = { Player: class {
+        constructor(_, { events }) { setTimeout(() => events.onReady(), 0); }
+        getPlaylist() { return ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc']; }
+        destroy() {}
+      } }; window.onYouTubeIframeAPIReady();`
+    })
+  );
+  await page.route(/oembed|noembed/, (route) => {
+    const url = decodeURIComponent(route.request().url());
+    if (url.includes('bbbbbbbbbbb')) return route.fulfill({ status: 401, body: 'Unauthorized' });
+    return route.fulfill({
+      json: { title: url.includes('list=') ? 'My mix' : `Song ${url.slice(-3)}` }
+    });
+  });
+  await page.goto('./');
+  await addItems(page, 'https://www.youtube.com/playlist?list=PL1234567890abcdef');
+  await expect(page.getByText('Added 2 videos from My mix. 1 left out')).toBeVisible();
+  expect(await labels(page)).toHaveLength(2);
+});
+
+test('the CSV says that it is UTF-8, so that Excel reads Japanese names', async ({ page }) => {
+  await page.goto('./');
+  await addItems(page, '# 旅行\n京都\n奈良');
+  await page.getByRole('button', { name: 'Start sorting' }).click();
+  await page.locator('.faceoff').waitFor();
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForURL(/#\/done\//);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Download CSV' }).click();
+  const bytes = await readFile((await (await download).path())!);
+  expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  expect(bytes.toString('utf8')).toContain('京都');
 });

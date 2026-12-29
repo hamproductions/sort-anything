@@ -80,5 +80,6 @@ export const importYouTubePlaylist = async (listId: string) => {
     const info = await fetchMediaInfo(url);
     return { url, title: info?.title };
   });
-  return { title, videos: videos.filter((video) => video.title) };
+  const found = videos.filter((video) => video.title);
+  return { title, videos: found, missing: videos.length - found.length };
 };
