@@ -134,6 +134,8 @@ test('a playlist says how many of its videos are missing', async ({ page }) => {
   await page.goto('./');
   await addItems(page, 'https://www.youtube.com/playlist?list=PL1234567890abcdef');
   await expect(page.getByText('Added 2 videos from My mix. 1 left out')).toBeVisible();
+  await page.waitForTimeout(4000);
+  await expect(page.getByText('Paste the link again to retry')).toBeVisible();
   expect(await labels(page)).toHaveLength(2);
 });
 

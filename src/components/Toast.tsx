@@ -3,6 +3,9 @@ import type { ReactNode } from 'react';
 
 type ToastAction = { label: string; run: () => void };
 
+const shownFor = (text: string, action?: ToastAction) =>
+  Math.max(action ? 6000 : 2400, text.length * 70);
+
 type ToastFn = (message: string, action?: ToastAction) => void;
 
 const ToastContext = createContext<ToastFn>(() => {});
@@ -16,7 +19,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const toast = useCallback<ToastFn>((text, action) => {
     window.clearTimeout(timer.current);
     setMessage({ text, key: Date.now(), action });
-    timer.current = window.setTimeout(() => setMessage(undefined), action ? 6000 : 2400);
+    timer.current = window.setTimeout(() => setMessage(undefined), shownFor(text, action));
   }, []);
 
   return (
