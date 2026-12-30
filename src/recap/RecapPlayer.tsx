@@ -10,6 +10,7 @@ import {
   thumbnailFallback
 } from '~/lib/media';
 import type { RankedGroup } from '~/lib/format';
+import { ownSwipes } from '~/lib/own-swipes';
 import type { Item, Pick } from '~/lib/types';
 import type { Qr } from '~/lib/qr';
 import { FPS, HEIGHT, RecapComposition, WIDTH, recapTimeline } from './RecapComposition';
@@ -120,6 +121,14 @@ export const RecapPlayer = ({
   const [needsTap, setNeedsTap] = useState(false);
   const playerRef = useRef<PlayerRef>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const stage = useCallback((element: HTMLDivElement | null) => {
+    stageRef.current = element;
+    const release = ownSwipes(element);
+    return () => {
+      stageRef.current = null;
+      release?.();
+    };
+  }, []);
   const layerRefs = useRef<(HTMLDivElement | null)[]>([]);
   const songs = useRef<(Song | undefined)[]>([]);
   const current = useRef<number>(undefined);
@@ -323,7 +332,7 @@ export const RecapPlayer = ({
 
   return (
     <Dialog className="recap-backdrop" label="Ranking recap" closesBeside={false} onClose={onClose}>
-      <div className="recap-stage" ref={stageRef}>
+      <div className="recap-stage" ref={stage}>
         {timeline && (
           <div className="recap-segments" aria-hidden="true">
             {timeline.slides.map((slide, i) => (

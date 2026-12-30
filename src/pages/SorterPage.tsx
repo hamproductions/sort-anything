@@ -10,6 +10,7 @@ import {
 import { navigate, useDocumentTitle, useHotkeys } from '~/lib/hooks';
 import { estimateRemaining, getPair, getProgress } from '~/lib/engine';
 import type { Choice } from '~/lib/merge-sort';
+import { ownSwipesIfPageFits } from '~/lib/own-swipes';
 import { applyChoice, applyDrop, applyUndo } from '~/lib/session';
 import { useStoredSession } from '~/lib/session-store';
 import { NO_SPACE, loadSession, saveSession } from '~/lib/storage';
@@ -275,7 +276,7 @@ export const SorterPage = ({ id }: { id: string }) => {
   const question = `Pick ${session.comparisons + 1}: ${names(left)} or ${names(right)}`;
 
   return (
-    <div className="sorter">
+    <div className="sorter" ref={ownSwipesIfPageFits}>
       <div className="sorter-head">
         {session.title ? (
           <h1 className="sorter-title">{session.title}</h1>

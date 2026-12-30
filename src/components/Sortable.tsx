@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   DndContext,
@@ -17,6 +18,7 @@ import {
 } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
+import { ownSwipes } from '~/lib/own-swipes';
 
 export const SortableList = ({
   ids,
@@ -82,11 +84,22 @@ export const useSortableRow = (id: string) => {
     transition,
     ...(isDragging ? { position: 'relative', zIndex: 5 } : {})
   };
+  const ref = useCallback(
+    (element: HTMLElement | null) => {
+      setActivatorNodeRef(element);
+      const release = ownSwipes(element);
+      return () => {
+        setActivatorNodeRef(null);
+        release?.();
+      };
+    },
+    [setActivatorNodeRef]
+  );
   return {
     setNodeRef,
     style,
     isDragging,
-    handle: { ref: setActivatorNodeRef, ...attributes, ...listeners }
+    handle: { ref, ...attributes, ...listeners }
   };
 };
 
