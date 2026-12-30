@@ -169,7 +169,7 @@ test('share link shows the ranking to someone else', async ({ page, browser }) =
   await sortByNumber(page);
 
   await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Copy share link' }).click();
+  await page.getByRole('button', { name: 'Copy share link' }).click();
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link).toMatch(/#\/R\//);
 

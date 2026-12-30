@@ -8,7 +8,7 @@ import { SessionResultsPage } from './pages/SessionResultsPage';
 import { SharedResultsPage } from './pages/SharedResultsPage';
 import { HelpPage } from './pages/HelpPage';
 import { AboutDialog } from './components/AboutDialog';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const THEME_LABEL = { system: 'Auto', light: 'Light', dark: 'Dark' };
 
@@ -16,6 +16,21 @@ export const App = () => {
   const { name, param } = useHashRoute();
   const { theme, cycle } = useTheme();
   const [about, setAbout] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  const route = `${name}/${param}`;
+  const shown = useRef(route);
+
+  /** The button that led to a new page is gone, so the focus goes to where that page begins. */
+  useEffect(() => {
+    const isNew = shown.current !== route;
+    shown.current = route;
+    const start =
+      main.current?.querySelector<HTMLElement>('[data-start]') ??
+      (isNew ? (main.current?.querySelector<HTMLElement>('h1') ?? main.current) : undefined);
+    if (!start) return;
+    start.tabIndex = -1;
+    start.focus({ preventScroll: true });
+  }, [route]);
 
   const page =
     name === 's' && param ? (
@@ -51,7 +66,7 @@ export const App = () => {
                 <span className="wide-only">How to use</span>
                 <span className="narrow-only">Help</span>
               </a>
-              <RankingsMenu route={`${name}/${param}`} />
+              <RankingsMenu route={route} />
               <button
                 className="ghost small about-button"
                 onClick={() => setAbout(true)}
@@ -83,7 +98,9 @@ export const App = () => {
               </button>
             </nav>
           </header>
-          <main className="page">{page}</main>
+          <main className="page" ref={main}>
+            {page}
+          </main>
           {about && <AboutDialog onClose={() => setAbout(false)} />}
         </div>
       </PlayerProvider>

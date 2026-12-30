@@ -16,6 +16,7 @@ import { FPS, HEIGHT, RecapComposition, WIDTH, recapTimeline } from './RecapComp
 import type { RecapData, RecapDecision, RecapEntry } from './RecapComposition';
 import { createSong } from './songs';
 import type { Song } from './songs';
+import { Dialog } from '~/components/Dialog';
 
 export type RecapStats = {
   picks: number;
@@ -241,7 +242,7 @@ export const RecapPlayer = ({
       if (event.key === 'Escape') onClose();
       else if (event.key === 'ArrowRight') go(1);
       else if (event.key === 'ArrowLeft') go(-1);
-      else if (event.key === ' ') togglePause();
+      else if (event.key === ' ' && !(event.target as Element).closest('button')) togglePause();
       else if (event.key.toLowerCase() === 'm') setMuted((m) => !m);
       else return;
       event.preventDefault();
@@ -321,7 +322,7 @@ export const RecapPlayer = ({
       : undefined;
 
   return (
-    <div className="recap-backdrop" role="dialog" aria-modal="true" aria-label="Ranking recap">
+    <Dialog className="recap-backdrop" label="Ranking recap" closesBeside={false} onClose={onClose}>
       <div className="recap-stage" ref={stageRef}>
         {timeline && (
           <div className="recap-segments" aria-hidden="true">
@@ -411,6 +412,6 @@ export const RecapPlayer = ({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 };

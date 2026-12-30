@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { navigate, useDocumentTitle, useHotkeys } from '~/lib/hooks';
 import { estimateRemaining, getPair, getProgress } from '~/lib/engine';
 import type { Choice } from '~/lib/merge-sort';
 import { applyChoice, applyDrop, applyUndo } from '~/lib/session';
 import { useStoredSession } from '~/lib/session-store';
 import { NO_SPACE, loadSession, saveSession } from '~/lib/storage';
-import type { Item } from '~/lib/types';
+import type { Item, Session } from '~/lib/types';
 import { useToast } from '~/components/Toast';
 import { NotFound } from '~/components/NotFound';
 import {
@@ -56,6 +64,10 @@ const Side = ({
         <button
           className={`side-pick${image ? ' has-art' : ''}`}
           onClick={onPick}
+          onKeyDown={(event) => {
+            /** The focus is on the next pair by now, and a key held down would pick there too. */
+            if (event.key === 'Enter' && event.repeat) event.preventDefault();
+          }}
           aria-keyshortcuts={side === 'left' ? 'ArrowLeft' : 'ArrowRight'}
           aria-label={`Pick ${items.map((item) => item.label).join(' and ')}`}
         >
@@ -130,14 +142,35 @@ export const SorterPage = ({ id }: { id: string }) => {
     [pair, byId, toggle]
   );
 
+  const faceoff = useRef<HTMLDivElement>(null);
+  const focusedSide = useRef<'left' | 'right'>(undefined);
+
+  /** Both cards are built new for the next pair. The focus is noted before, and goes to the same side after. */
+  const change = useCallback(
+    (next: (session: Session) => Session) => {
+      const side = document.activeElement?.closest('.side');
+      focusedSide.current = !side ? undefined : side.matches('.side-left') ? 'left' : 'right';
+      setSession((s) => (s ? next(s) : s));
+    },
+    [setSession]
+  );
+
+  useLayoutEffect(() => {
+    if (focusedSide.current)
+      faceoff.current
+        ?.querySelector<HTMLElement>(`.side-${focusedSide.current} .side-pick`)
+        ?.focus({ preventScroll: true });
+    focusedSide.current = undefined;
+  }, [pairKey]);
+
   const commit = useCallback(() => {
     const current = pending.current;
     if (!current) return;
     window.clearTimeout(current.timer);
     pending.current = undefined;
     setExiting(undefined);
-    setSession((s) => (s && getPair(s.engine) ? applyChoice(s, current.choice, current.ms) : s));
-  }, []);
+    change((s) => (getPair(s.engine) ? applyChoice(s, current.choice, current.ms) : s));
+  }, [change]);
 
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -175,16 +208,13 @@ export const SorterPage = ({ id }: { id: string }) => {
 
   const undo = useCallback(() => {
     commit();
-    setSession((s) => {
-      if (!s || s.history.length === 0) return s;
-      return applyUndo(s);
-    });
-  }, [commit]);
+    change((s) => (s.history.length === 0 ? s : applyUndo(s)));
+  }, [commit, change]);
 
   const drop = (ids: string[]) => {
     commit();
     const labels = ids.map((x) => byId.get(x)?.label).join(', ');
-    setSession((s) => (s ? applyDrop(s, ids) : s));
+    change((s) => applyDrop(s, ids));
     toast(`Removed ${labels}. Undo brings it back.`);
   };
 
@@ -211,6 +241,12 @@ export const SorterPage = ({ id }: { id: string }) => {
       const action = map[event.key.length === 1 ? event.key.toLowerCase() : event.key];
       if (!action || event.repeat) return;
       if (event.ctrlKey && event.key.toLowerCase() !== 'z') return;
+      const active = document.activeElement;
+      /** While the list of rankings is open, the keys belong to it. */
+      if (active?.closest('.menu')?.querySelector('[aria-expanded="true"]')) return;
+      /** Single letters and digits are only for the sorter itself, so that they do nothing from the header. */
+      if (event.key.length === 1 && !event.ctrlKey && !active?.closest('.sorter')) return;
+      if (active === document.body) faceoff.current?.focus({ preventScroll: true });
       event.preventDefault();
       action();
     },
@@ -235,6 +271,8 @@ export const SorterPage = ({ id }: { id: string }) => {
   const progress = getProgress(session.engine, session.comparisons);
   const hasMedia = [...left, ...right].some((item) => item.media);
   const remaining = estimateRemaining(session.engine);
+  const names = (items: Item[]) => items.map((item) => item.label).join(' and ');
+  const question = `Pick ${session.comparisons + 1}: ${names(left)} or ${names(right)}`;
 
   return (
     <div className="sorter">
@@ -260,28 +298,45 @@ export const SorterPage = ({ id }: { id: string }) => {
         <span style={{ width: `${progress * 100}%` }} />
       </div>
 
-      <div className="faceoff" key={pairKey}>
-        <Side
-          side="left"
-          items={left}
-          outcome={
-            exiting === 'tie' ? 'tie' : exiting ? (exiting === 'left' ? 'won' : 'lost') : undefined
-          }
-          onPick={() => tap('left')}
-          onDrop={() => drop(pair.left)}
-        />
-        <div className="versus" aria-hidden="true">
-          vs
-        </div>
-        <Side
-          side="right"
-          items={right}
-          outcome={
-            exiting === 'tie' ? 'tie' : exiting ? (exiting === 'right' ? 'won' : 'lost') : undefined
-          }
-          onPick={() => tap('right')}
-          onDrop={() => drop(pair.right)}
-        />
+      <p className="sr-only" role="status">
+        {question}
+      </p>
+      <div className="faceoff" role="group" aria-label={question} ref={faceoff} data-start>
+        <Fragment key={pairKey}>
+          <Side
+            side="left"
+            items={left}
+            outcome={
+              exiting === 'tie'
+                ? 'tie'
+                : exiting
+                  ? exiting === 'left'
+                    ? 'won'
+                    : 'lost'
+                  : undefined
+            }
+            onPick={() => tap('left')}
+            onDrop={() => drop(pair.left)}
+          />
+          <div className="versus" aria-hidden="true">
+            vs
+          </div>
+          <Side
+            side="right"
+            items={right}
+            outcome={
+              exiting === 'tie'
+                ? 'tie'
+                : exiting
+                  ? exiting === 'right'
+                    ? 'won'
+                    : 'lost'
+                  : undefined
+            }
+            onPick={() => tap('right')}
+            onDrop={() => drop(pair.right)}
+          />
+        </Fragment>
       </div>
 
       <div className="sorter-actions">

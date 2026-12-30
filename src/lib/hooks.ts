@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import type { RefObject } from 'react';
 import { readJson, writeJson } from './storage';
 
 const subscribeHash = (callback: () => void) => {
@@ -50,12 +51,39 @@ export const useHotkeys = (handler: (event: KeyboardEvent) => void, enabled = tr
         target.closest('input, textarea, select, [contenteditable="true"]')
       )
         return;
-      if (event.metaKey || event.altKey) return;
+      if (event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
       handler(event);
     };
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
   }, [handler, enabled]);
+};
+
+/** Closes what a button has opened: by a press beside it, or by Escape, which gives the focus back to the button. */
+export const useDismiss = (
+  ref: RefObject<HTMLElement | null>,
+  open: boolean,
+  setOpen: (open: boolean) => void
+) => {
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      /** The page has an Escape too, which must not leave it now. */
+      event.stopImmediatePropagation();
+      ref.current?.querySelector('button')?.focus();
+      setOpen(false);
+    };
+    window.addEventListener('mousedown', onPress);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onPress);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [ref, open, setOpen]);
 };
 
 const DEFAULT_TITLE = 'Sort Anything: rank any list by picking between two';

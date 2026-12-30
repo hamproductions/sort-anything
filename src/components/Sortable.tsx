@@ -8,7 +8,7 @@ import {
   useSensor,
   useSensors
 } from '@dnd-kit/core';
-import type { DragEndEvent } from '@dnd-kit/core';
+import type { Announcements, DragEndEvent, UniqueIdentifier } from '@dnd-kit/core';
 import {
   SortableContext,
   sortableKeyboardCoordinates,
@@ -20,10 +20,13 @@ import { CSS } from '@dnd-kit/utilities';
 
 export const SortableList = ({
   ids,
+  names,
   onMove,
   children
 }: {
   ids: string[];
+  /** What is read out while an item moves, in the order of `ids`. */
+  names: string[];
   onMove: (from: number, to: number) => void;
   children: ReactNode;
 }) => {
@@ -33,6 +36,17 @@ export const SortableList = ({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  const nameOf = ({ id }: { id: UniqueIdentifier }) => names[ids.indexOf(String(id))];
+  const placeOf = ({ id }: { id: UniqueIdentifier }) =>
+    `${ids.indexOf(String(id)) + 1} of ${ids.length}`;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `${nameOf(active)} picked up, ${placeOf(active)}.`,
+    onDragOver: ({ active, over }) =>
+      over ? `${nameOf(active)}, now ${placeOf(over)}.` : undefined,
+    onDragEnd: ({ active, over }) => `${nameOf(active)} dropped, ${placeOf(over ?? active)}.`,
+    onDragCancel: ({ active }) => `${nameOf(active)} stays at ${placeOf(active)}.`
+  };
+
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     onMove(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
@@ -40,6 +54,7 @@ export const SortableList = ({
 
   return (
     <DndContext
+      accessibility={{ announcements }}
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis]}

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Dialog } from './Dialog';
 
 export const REPO_URL = 'https://github.com/hamproductions/sort-anything';
 
@@ -6,22 +7,11 @@ export const AboutDialog = ({ onClose }: { onClose: () => void }) => {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="about-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="about-title"
-        onClick={(event) => event.stopPropagation()}
-      >
+    <Dialog className="modal-backdrop" labelledBy="about-title" onClose={onClose}>
+      <div className="about-panel">
         <h2 id="about-title">About Sort Anything</h2>
         <p>Rank any list by picking your favorite of each pair. Free, no sign-up, open source.</p>
 
@@ -68,6 +58,6 @@ export const AboutDialog = ({ onClose }: { onClose: () => void }) => {
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getProgress } from '~/lib/engine';
 import { formatRelative } from '~/lib/format';
-import { navigate } from '~/lib/hooks';
+import { navigate, useDismiss } from '~/lib/hooks';
 import { deleteSession, listSessions } from '~/lib/storage';
 import type { Session } from '~/lib/types';
 import { AccountLine } from '~/personal/AccountLine';
@@ -23,23 +23,7 @@ export const RankingsMenu = ({ route }: { route: string }) => {
     setSessions(listSessions());
   }, [route]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (
-        event instanceof KeyboardEvent
-          ? event.key === 'Escape'
-          : !ref.current?.contains(event.target as Node)
-      )
-        setOpen(false);
-    };
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', close);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', close);
-    };
-  }, [open]);
+  useDismiss(ref, open, setOpen);
 
   const inProgress = sessions.filter((s) => !s.finishedAt).length;
 
@@ -59,7 +43,7 @@ export const RankingsMenu = ({ route }: { route: string }) => {
         {inProgress > 0 && <span className="dot" title={`${inProgress} in progress`} />}
       </button>
       {open && (
-        <div className="menu-panel" role="menu">
+        <div className="menu-panel">
           {sessions.length === 0 ? (
             <p className="muted menu-empty">Rankings you start are saved here.</p>
           ) : (
@@ -68,10 +52,7 @@ export const RankingsMenu = ({ route }: { route: string }) => {
                 const progress = getProgress(session.engine, session.comparisons);
                 return (
                   <li key={session.id}>
-                    <a
-                      role="menuitem"
-                      href={session.finishedAt ? `#/done/${session.id}` : `#/s/${session.id}`}
-                    >
+                    <a href={session.finishedAt ? `#/done/${session.id}` : `#/s/${session.id}`}>
                       <span className="menu-title">{sessionName(session)}</span>
                       <span className="muted menu-meta">
                         {session.finishedAt ? 'Finished' : `${Math.round(progress * 100)}% sorted`},{' '}
@@ -87,7 +68,10 @@ export const RankingsMenu = ({ route }: { route: string }) => {
                       className="icon-button"
                       aria-label={`Delete ${sessionName(session)}`}
                       title="Delete"
-                      onClick={() => {
+                      onClick={(event) => {
+                        const row = event.currentTarget.closest('li');
+                        const next = row?.nextElementSibling ?? row?.previousElementSibling;
+                        (next ?? ref.current)?.querySelector('button')?.focus();
                         deleteSession(session.id);
                         if (route.endsWith(`/${session.id}`)) navigate('/');
                         setSessions(listSessions());

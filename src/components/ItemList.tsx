@@ -141,10 +141,18 @@ const ItemRow = ({
           {media ? mediaLabel(media) : 'Add song'}
         </button>
         <button
-          className="icon-button"
+          className="icon-button remove-item"
           aria-label={`Remove ${item.label}`}
           title="Remove"
-          onClick={onRemove}
+          onClick={(event) => {
+            const row = event.currentTarget.closest('li');
+            const next = row?.nextElementSibling ?? row?.previousElementSibling;
+            next?.querySelector<HTMLElement>('.remove-item')?.focus();
+            /** Only for a press by key: on a phone the text box would open the keyboard. */
+            if (!next && event.detail === 0)
+              document.querySelector<HTMLElement>('.paste-box textarea')?.focus();
+            onRemove();
+          }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -190,6 +198,7 @@ export const ItemList = ({
   return (
     <SortableList
       ids={items.map((item) => item.key)}
+      names={items.map((item) => item.label)}
       onMove={(from, to) => onChange(arrayMove(items, from, to))}
     >
       <ol className="item-list">

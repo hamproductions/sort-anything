@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ClipboardEvent, DragEvent } from 'react';
+import type { ClipboardEvent, DragEvent, MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { navigate, useDocumentTitle, usePersistentState } from '~/lib/hooks';
 import { parseInput } from '~/lib/parse';
 import { decodeShared } from '~/lib/share';
@@ -45,6 +46,10 @@ const insertEstimate = (ranked: number, pending: number) =>
     (a, b) => a + b,
     0
   );
+
+/** For buttons that go away when they are pressed. By then the page shows what took their place. */
+const focusOn = (selector: string) =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus());
 
 const looksLikeList = (text: string) =>
   /\n/.test(text.trim()) || /https?:\/\/|spotify:/.test(text) || /[,;、]/.test(text);
@@ -189,7 +194,10 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
     setItems(draft.items.filter((_, i) => i !== index));
     toast(`Removed ${removed.label}`, {
       label: 'Undo',
-      run: () => setDraft((d) => ({ ...d, items: d.items.toSpliced(index, 0, removed) }))
+      run: () => {
+        flushSync(() => setDraft((d) => ({ ...d, items: d.items.toSpliced(index, 0, removed) })));
+        document.querySelectorAll<HTMLElement>('.remove-item')[index]?.focus();
+      }
     });
   };
 
@@ -206,10 +214,18 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
     setDraft(own);
   };
 
-  const clearAll = () => {
+  const clearAll = (event: MouseEvent) => {
     const before = draft;
     setDraft(EMPTY_DRAFT);
-    toast('List cleared', { label: 'Undo', run: () => setDraft(before) });
+    /** Only for a press by key: on a phone the text box would open the keyboard. */
+    if (event.detail === 0) focusOn('.paste-box textarea');
+    toast('List cleared', {
+      label: 'Undo',
+      run: () => {
+        setDraft(before);
+        focusOn('.clear-list');
+      }
+    });
   };
 
   const items = draft.items;
@@ -363,7 +379,7 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
             <button className="small ghost" onClick={() => setTextMode(draftToText(items))}>
               Edit as text
             </button>
-            <button className="small ghost" onClick={clearAll}>
+            <button className="small ghost clear-list" onClick={clearAll}>
               Clear list
             </button>
           </div>
@@ -385,11 +401,18 @@ export const EditorPage = ({ listLink }: { listLink?: { route: string; data: str
               onClick={() => {
                 setDraft((d) => draftFromText(d.title, textMode));
                 setTextMode(undefined);
+                focusOn('.list-toolbar button');
               }}
             >
               Apply changes
             </button>
-            <button className="ghost small" onClick={() => setTextMode(undefined)}>
+            <button
+              className="ghost small"
+              onClick={() => {
+                setTextMode(undefined);
+                focusOn('.list-toolbar button');
+              }}
+            >
               Cancel
             </button>
             <span className="muted small-text">

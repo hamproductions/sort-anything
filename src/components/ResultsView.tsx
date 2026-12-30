@@ -1,14 +1,15 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { moveInRanking, rankGroups, toCsv, toPasteList, toPlainText } from '~/lib/format';
 import { baseUrl, listLink, resultLink, toSharedList } from '~/lib/share';
-import { useDocumentTitle, usePersistentState } from '~/lib/hooks';
+import { useDismiss, useDocumentTitle, usePersistentState } from '~/lib/hooks';
 import type { Item } from '~/lib/types';
 import { useToast } from './Toast';
 import type { RecapStats } from '~/recap/RecapPlayer';
 import { QrSvg, useQr } from './QrCode';
 import type { Qr } from '~/lib/qr';
 import { MediaThumb, Thumb, useItemImage } from './MediaPlayer';
+import { Dialog } from './Dialog';
 import { DragHandle, SortableList, useSortableRow } from './Sortable';
 
 const RecapPlayer = lazy(() =>
@@ -136,23 +137,7 @@ export const ResultsView = ({
 
   const canNativeShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
-  useEffect(() => {
-    if (!moreOpen) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (
-        event instanceof KeyboardEvent
-          ? event.key === 'Escape'
-          : !moreRef.current?.contains(event.target as Node)
-      )
-        setMoreOpen(false);
-    };
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', close);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', close);
-    };
-  }, [moreOpen]);
+  useDismiss(moreRef, moreOpen, setMoreOpen);
 
   return (
     <div className="results">
@@ -193,32 +178,22 @@ export const ResultsView = ({
             <button onClick={() => setRevealing(true)}>Play recap</button>
             <button onClick={() => setShowQr(true)}>QR code</button>
             <div className="menu" ref={moreRef}>
-              <button
-                aria-haspopup="menu"
-                aria-expanded={moreOpen}
-                onClick={() => setMoreOpen((o) => !o)}
-              >
+              <button aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
                 More
               </button>
               {moreOpen && (
                 <div
                   className="menu-panel menu-actions"
-                  role="menu"
-                  onClick={() => setMoreOpen(false)}
+                  onClick={() => {
+                    moreRef.current?.querySelector('button')?.focus();
+                    setMoreOpen(false);
+                  }}
                 >
-                  {canNativeShare && (
-                    <button role="menuitem" onClick={() => void nativeShare()}>
-                      Share…
-                    </button>
-                  )}
-                  <button
-                    role="menuitem"
-                    onClick={() => void copy(resultLink(shared()), 'Share link copied')}
-                  >
+                  {canNativeShare && <button onClick={() => void nativeShare()}>Share…</button>}
+                  <button onClick={() => void copy(resultLink(shared()), 'Share link copied')}>
                     Copy share link
                   </button>
                   <button
-                    role="menuitem"
                     onClick={() =>
                       void copy(
                         listLink(shared()),
@@ -228,14 +203,10 @@ export const ResultsView = ({
                   >
                     Copy link for friends to sort
                   </button>
-                  <button
-                    role="menuitem"
-                    onClick={() => void copy(toPlainText(title, ranked), 'Names copied')}
-                  >
+                  <button onClick={() => void copy(toPlainText(title, ranked), 'Names copied')}>
                     Copy names only
                   </button>
                   <button
-                    role="menuitem"
                     onClick={() =>
                       download(
                         new Blob(['\uFEFF', toCsv(ranked)], { type: 'text/csv' }),
@@ -312,6 +283,7 @@ export const ResultsView = ({
           </ol>
         ) : (
           <SortableList
+            names={ranked.flatMap(({ items }) => items.map((item) => item.label))}
             ids={ranked.flatMap(({ items }) => items.map((item) => item.id))}
             onMove={(from, to) =>
               onGroupsChange?.(
@@ -388,14 +360,6 @@ const QrDialog = ({
   onClose: () => void;
 }) => {
   const toast = useToast();
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const save = () => {
     const scale = 12;
     const side = (qr.size + 8) * scale;
@@ -416,14 +380,8 @@ const QrDialog = ({
   };
 
   return (
-    <div
-      className="qr-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="QR code"
-      onClick={onClose}
-    >
-      <div className="qr-panel" onClick={(event) => event.stopPropagation()}>
+    <Dialog className="qr-backdrop" label="QR code" onClose={onClose}>
+      <div className="qr-panel">
         <QrSvg
           qr={qr}
           className="qr-big"
@@ -451,7 +409,7 @@ const QrDialog = ({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
 
