@@ -34,7 +34,7 @@ const friendLink = async (page: Page) => {
   await page.waitForURL(/#\/done\//);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: /friends to sort/ }).click();
+  await page.getByRole('button', { name: /friends to sort/ }).click();
   return page.evaluate(() => navigator.clipboard.readText());
 };
 
@@ -148,7 +148,7 @@ test('the CSV says that it is UTF-8, so that Excel reads Japanese names', async 
   await page.waitForURL(/#\/done\//);
   await page.getByRole('button', { name: 'More', exact: true }).click();
   const download = page.waitForEvent('download');
-  await page.getByRole('menuitem', { name: 'Download CSV' }).click();
+  await page.getByRole('button', { name: 'Download CSV' }).click();
   const bytes = await readFile((await (await download).path())!);
   expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   expect(bytes.toString('utf8')).toContain('京都');
